@@ -1,0 +1,6 @@
+{
+  "name": "Bizbite - Smart School Canteen & Merchant Portal",
+  "description": "Portal Informasi Real-time, Manajemen Kasir Cepat & Rekap Profit Kantin dan Bisnis Center Sekolah dengan 3 Role (Admin Developer/Manager, Pedagang, Pembeli).",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
