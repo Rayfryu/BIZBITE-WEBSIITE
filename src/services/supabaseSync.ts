@@ -6,12 +6,6 @@ import {
   ProductReview,
   SchoolAnnouncement,
 } from '../types';
-import {
-  INITIAL_STANDS,
-  INITIAL_PRODUCTS,
-  INITIAL_REVIEWS,
-  INITIAL_ANNOUNCEMENTS,
-} from '../data/initialData';
 
 interface StandRow {
   id: string;
@@ -268,49 +262,19 @@ export const SupabaseSync = {
 
       if (standsRes.error) return null;
 
-      let stands = (standsRes.data as StandRow[] | null)?.map(fromStandRow) ?? [];
-      let products = (productsRes.data as ProductRow[] | null)?.map(fromProductRow) ?? [];
+      const stands = (standsRes.data as StandRow[] | null)?.map(fromStandRow) ?? [];
+      const products = (productsRes.data as ProductRow[] | null)?.map(fromProductRow) ?? [];
       const transactions =
         (txRes.data as TransactionRow[] | null)?.map(fromTransactionRow) ?? [];
-      let reviews = (revRes.data as ReviewRow[] | null)?.map(fromReviewRow) ?? [];
-      let announcements =
+      const reviews = (revRes.data as ReviewRow[] | null)?.map(fromReviewRow) ?? [];
+      const announcements =
         (annRes.data as AnnouncementRow[] | null)?.map(fromAnnouncementRow) ?? [];
 
-      // Seed initial canteen catalog when Supabase tables are newly created and empty
-      if (stands.length === 0) {
-        const { error: seedStandErr } = await supabase
-          .from('stands')
-          .upsert(INITIAL_STANDS.map(toStandRow), { onConflict: 'id' });
-        if (!seedStandErr) {
-          stands = INITIAL_STANDS;
-          await supabase
-            .from('products')
-            .upsert(INITIAL_PRODUCTS.map(toProductRow), { onConflict: 'id' });
-          products = INITIAL_PRODUCTS;
-          await supabase
-            .from('product_reviews')
-            .upsert(INITIAL_REVIEWS.map(toReviewRow), { onConflict: 'id' });
-          reviews = INITIAL_REVIEWS;
-          await supabase.from('school_announcements').upsert(
-            INITIAL_ANNOUNCEMENTS.map((a) => ({
-              id: a.id,
-              title: a.title,
-              message: a.message,
-              date: a.date,
-              author: a.author,
-              is_active: a.isActive,
-            })),
-            { onConflict: 'id' }
-          );
-          announcements = INITIAL_ANNOUNCEMENTS;
-        }
-      }
-
       return {
-        stands: stands.length > 0 ? stands : undefined,
-        products: products.length > 0 ? products : undefined,
-        transactions: transactions.length > 0 ? transactions : undefined,
-        reviews: reviews.length > 0 ? reviews : undefined,
+        stands,
+        products,
+        transactions,
+        reviews,
         announcements: announcements.length > 0 ? announcements : undefined,
       };
     } catch {

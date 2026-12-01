@@ -5,21 +5,15 @@ import {
   ProductReview,
   SchoolAnnouncement,
 } from '../types';
-import {
-  INITIAL_STANDS,
-  INITIAL_PRODUCTS,
-  generateSeedTransactions,
-  INITIAL_REVIEWS,
-  INITIAL_ANNOUNCEMENTS,
-} from '../data/initialData';
+import { INITIAL_ANNOUNCEMENTS } from '../data/initialData';
 
 const STORAGE_KEYS = {
-  STANDS: 'bizbite_stands_v1',
-  PRODUCTS: 'bizbite_products_v1',
-  TRANSACTIONS: 'bizbite_transactions_v1',
-  REVIEWS: 'bizbite_reviews_v1',
-  ANNOUNCEMENTS: 'bizbite_announcements_v1',
-  ACTIVE_STAND_ID: 'bizbite_active_stand_id',
+  STANDS: 'bizbite_stands_v2',
+  PRODUCTS: 'bizbite_products_v2',
+  TRANSACTIONS: 'bizbite_transactions_v2',
+  REVIEWS: 'bizbite_reviews_v2',
+  ANNOUNCEMENTS: 'bizbite_announcements_v2',
+  ACTIVE_STAND_ID: 'bizbite_active_stand_id_v2',
 };
 
 export class AppStorage {
@@ -30,8 +24,8 @@ export class AppStorage {
     } catch (e) {
       console.error('Failed to load stands', e);
     }
-    this.setStands(INITIAL_STANDS);
-    return INITIAL_STANDS;
+    this.setStands([]);
+    return [];
   }
 
   public static setStands(stands: StandProfile[]): void {
@@ -56,8 +50,8 @@ export class AppStorage {
     } catch (e) {
       console.error('Failed to load products', e);
     }
-    this.setProducts(INITIAL_PRODUCTS);
-    return INITIAL_PRODUCTS;
+    this.setProducts([]);
+    return [];
   }
 
   public static setProducts(products: ProductItem[]): void {
@@ -109,9 +103,8 @@ export class AppStorage {
     } catch (e) {
       console.error('Failed to load transactions', e);
     }
-    const seeds = generateSeedTransactions();
-    this.setTransactions(seeds);
-    return seeds;
+    this.setTransactions([]);
+    return [];
   }
 
   public static setTransactions(transactions: Transaction[]): void {
@@ -142,8 +135,8 @@ export class AppStorage {
     } catch (e) {
       console.error('Failed to load reviews', e);
     }
-    this.setReviews(INITIAL_REVIEWS);
-    return INITIAL_REVIEWS;
+    this.setReviews([]);
+    return [];
   }
 
   public static setReviews(reviews: ProductReview[]): void {
@@ -205,7 +198,7 @@ export class AppStorage {
   }
 
   public static getActiveStandId(): string {
-    return localStorage.getItem(STORAGE_KEYS.ACTIVE_STAND_ID) || 'stand-01';
+    return localStorage.getItem(STORAGE_KEYS.ACTIVE_STAND_ID) || '';
   }
 
   public static setActiveStandId(id: string): void {
