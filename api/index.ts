@@ -102,24 +102,30 @@ function saveAuthStore(data: AuthStoreData): void {
 const authStore = loadAuthStore();
 
 // Optional Supabase server client (used when SUPABASE_URL + SUPABASE_SECRET_KEY / SUPABASE_SERVICE_ROLE_KEY are set)
-const serverSupabaseUrl = (
-  process.env.SUPABASE_URL ||
-  process.env.VITE_SUPABASE_URL ||
-  process.env.NEXT_PUBLIC_SUPABASE_URL ||
-  ''
-).trim();
-const serverSupabaseKey = (
-  process.env.SUPABASE_SECRET_KEY ||
-  process.env.SUPABASE_SERVICE_ROLE_KEY ||
-  ''
-).trim();
+function createServerSupabaseClient(): SupabaseClient | null {
+  try {
+    const url = (
+      process.env.SUPABASE_URL ||
+      process.env.VITE_SUPABASE_URL ||
+      process.env.NEXT_PUBLIC_SUPABASE_URL ||
+      ''
+    ).trim();
+    const key = (
+      process.env.SUPABASE_SECRET_KEY ||
+      process.env.SUPABASE_SERVICE_ROLE_KEY ||
+      ''
+    ).trim();
+    if (!url || !key) return null;
+    return createClient(url, key, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+  } catch (err) {
+    console.error('Failed to initialize server Supabase client:', err);
+    return null;
+  }
+}
 
-const supabaseAdmin: SupabaseClient | null =
-  serverSupabaseUrl && serverSupabaseKey
-    ? createClient(serverSupabaseUrl, serverSupabaseKey, {
-        auth: { persistSession: false, autoRefreshToken: false },
-      })
-    : null;
+const supabaseAdmin = createServerSupabaseClient();
 
 function mapDbUser(row: DbUserRow): StoredUser {
   return {
@@ -140,13 +146,17 @@ async function getUserStats(): Promise<{
   buyers: number;
 }> {
   if (supabaseAdmin) {
-    const { data, error } = await supabaseAdmin.from('app_users').select('role');
-    if (!error && data) {
-      return {
-        total: data.length,
-        merchants: data.filter((u) => u.role === 'merchant').length,
-        buyers: data.filter((u) => u.role === 'buyer').length,
-      };
+    try {
+      const { data, error } = await supabaseAdmin.from('app_users').select('role');
+      if (!error && data) {
+        return {
+          total: data.length,
+          merchants: data.filter((u) => u.role === 'merchant').length,
+          buyers: data.filter((u) => u.role === 'buyer').length,
+        };
+      }
+    } catch (err) {
+      console.error('Supabase getUserStats fallback:', err);
     }
   }
   return {
@@ -158,13 +168,17 @@ async function getUserStats(): Promise<{
 
 async function findUserByUsername(username: string): Promise<StoredUser | undefined> {
   if (supabaseAdmin) {
-    const { data, error } = await supabaseAdmin
-      .from('app_users')
-      .select('*')
-      .eq('username', username)
-      .maybeSingle();
-    if (!error) {
-      return data ? mapDbUser(data as DbUserRow) : undefined;
+    try {
+      const { data, error } = await supabaseAdmin
+        .from('app_users')
+        .select('*')
+        .eq('username', username)
+        .maybeSingle();
+      if (!error) {
+        return data ? mapDbUser(data as DbUserRow) : undefined;
+      }
+    } catch (err) {
+      console.error('Supabase findUserByUsername fallback:', err);
     }
   }
   return authStore.users.find((u) => u.username === username);
@@ -172,13 +186,17 @@ async function findUserByUsername(username: string): Promise<StoredUser | undefi
 
 async function findUserById(id: string): Promise<StoredUser | undefined> {
   if (supabaseAdmin) {
-    const { data, error } = await supabaseAdmin
-      .from('app_users')
-      .select('*')
-      .eq('id', id)
-      .maybeSingle();
-    if (!error) {
-      return data ? mapDbUser(data as DbUserRow) : undefined;
+    try {
+      const { data, error } = await supabaseAdmin
+        .from('app_users')
+        .select('*')
+        .eq('id', id)
+        .maybeSingle();
+      if (!error) {
+        return data ? mapDbUser(data as DbUserRow) : undefined;
+      }
+    } catch (err) {
+      console.error('Supabase findUserById fallback:', err);
     }
   }
   return authStore.users.find((u) => u.id === id);
@@ -186,17 +204,21 @@ async function findUserById(id: string): Promise<StoredUser | undefined> {
 
 async function insertUser(user: StoredUser): Promise<void> {
   if (supabaseAdmin) {
-    const { error } = await supabaseAdmin.from('app_users').insert({
-      id: user.id,
-      username: user.username,
-      full_name: user.fullName,
-      role: user.role,
-      stand_id: user.standId ?? null,
-      grade_or_title: user.gradeOrTitle ?? null,
-      password_hash: user.passwordHash,
-      created_at: user.createdAt,
-    });
-    if (!error) return;
+    try {
+      const { error } = await supabaseAdmin.from('app_users').insert({
+        id: user.id,
+        username: user.username,
+        full_name: user.fullName,
+        role: user.role,
+        stand_id: user.standId ?? null,
+        grade_or_title: user.gradeOrTitle ?? null,
+        password_hash: user.passwordHash,
+        created_at: user.createdAt,
+      });
+      if (!error) return;
+    } catch (err) {
+      console.error('Supabase insertUser fallback:', err);
+    }
   }
   authStore.users.push(user);
   saveAuthStore(authStore);
@@ -204,14 +226,18 @@ async function insertUser(user: StoredUser): Promise<void> {
 
 async function updateUserStand(userId: string, standId: string): Promise<StoredUser | undefined> {
   if (supabaseAdmin) {
-    const { data, error } = await supabaseAdmin
-      .from('app_users')
-      .update({ stand_id: standId })
-      .eq('id', userId)
-      .select('*')
-      .maybeSingle();
-    if (!error && data) {
-      return mapDbUser(data as DbUserRow);
+    try {
+      const { data, error } = await supabaseAdmin
+        .from('app_users')
+        .update({ stand_id: standId })
+        .eq('id', userId)
+        .select('*')
+        .maybeSingle();
+      if (!error && data) {
+        return mapDbUser(data as DbUserRow);
+      }
+    } catch (err) {
+      console.error('Supabase updateUserStand fallback:', err);
     }
   }
   const storedUser = authStore.users.find((item) => item.id === userId);
@@ -299,7 +325,6 @@ export function createAuthApp() {
   app.set('trust proxy', 1);
 
   const jsonParser = express.json({ limit: '1mb' });
-  // Serverless platforms (like Vercel) may pre-parse req.body before Express sees the request
   app.use((req: Request, res: Response, next: NextFunction) => {
     if (typeof req.body === 'string') {
       try {
@@ -319,139 +344,154 @@ export function createAuthApp() {
   });
 
   app.get('/api/auth/status', async (_req: Request, res: Response) => {
-    const stats = await getUserStats();
-    res.json({
-      registeredUsersCount: stats.total,
-      registeredMerchantsCount: stats.merchants,
-      registeredBuyersCount: stats.buyers,
-    });
+    try {
+      const stats = await getUserStats();
+      res.json({
+        registeredUsersCount: stats.total,
+        registeredMerchantsCount: stats.merchants,
+        registeredBuyersCount: stats.buyers,
+      });
+    } catch (err) {
+      console.error('Status route error:', err);
+      res.status(500).json({ error: 'Gagal memeriksa status server autentikasi.' });
+    }
   });
 
   app.post('/api/auth/register', async (req: Request, res: Response) => {
-    const { username, password, fullName, role, standId, gradeOrTitle } = req.body || {};
+    try {
+      const { username, password, fullName, role, standId, gradeOrTitle } = req.body || {};
 
-    if (typeof username !== 'string' || username.trim().length < 3) {
-      res.status(400).json({ error: 'Username / NIS minimal 3 karakter.' });
-      return;
-    }
-    if (typeof password !== 'string' || password.length < 6) {
-      res.status(400).json({ error: 'Password minimal 6 karakter.' });
-      return;
-    }
-    if (typeof fullName !== 'string' || fullName.trim().length < 2) {
-      res.status(400).json({ error: 'Nama lengkap wajib diisi.' });
-      return;
-    }
+      if (typeof username !== 'string' || username.trim().length < 3) {
+        res.status(400).json({ error: 'Username / NIS minimal 3 karakter.' });
+        return;
+      }
+      if (typeof password !== 'string' || password.length < 6) {
+        res.status(400).json({ error: 'Password minimal 6 karakter.' });
+        return;
+      }
+      if (typeof fullName !== 'string' || fullName.trim().length < 2) {
+        res.status(400).json({ error: 'Nama lengkap wajib diisi.' });
+        return;
+      }
 
-    const targetRole: RoleType = role === 'merchant' ? 'merchant' : 'buyer';
-    const normalizedUsername = username.trim().toLowerCase();
+      const targetRole: RoleType = role === 'merchant' ? 'merchant' : 'buyer';
+      const normalizedUsername = username.trim().toLowerCase();
 
-    if (normalizedUsername === 'admin') {
-      res.status(400).json({ error: 'Username tersebut dicadangkan untuk sistem.' });
-      return;
-    }
+      if (normalizedUsername === 'admin') {
+        res.status(400).json({ error: 'Username tersebut dicadangkan untuk sistem.' });
+        return;
+      }
 
-    const existingUser = await findUserByUsername(normalizedUsername);
-    if (existingUser) {
-      res.status(409).json({ error: 'Username / NIS sudah terdaftar. Silakan masuk.' });
-      return;
-    }
+      const existingUser = await findUserByUsername(normalizedUsername);
+      if (existingUser) {
+        res.status(409).json({ error: 'Username / NIS sudah terdaftar. Silakan masuk.' });
+        return;
+      }
 
-    const normalizedStandId =
-      targetRole === 'merchant' && typeof standId === 'string' && standId.trim()
-        ? standId.trim()
-        : undefined;
+      const normalizedStandId =
+        targetRole === 'merchant' && typeof standId === 'string' && standId.trim()
+          ? standId.trim()
+          : undefined;
 
-    const newUser: StoredUser = {
-      id: `usr-${crypto.randomUUID()}`,
-      username: normalizedUsername,
-      fullName: fullName.trim(),
-      role: targetRole,
-      standId: normalizedStandId,
-      gradeOrTitle:
-        typeof gradeOrTitle === 'string' && gradeOrTitle.trim()
-          ? gradeOrTitle.trim()
-          : targetRole === 'merchant'
-          ? 'Pemilik Stand'
-          : 'Siswa / Guru',
-      passwordHash: hashPassword(password),
-      createdAt: new Date().toISOString(),
-    };
+      const newUser: StoredUser = {
+        id: `usr-${crypto.randomUUID()}`,
+        username: normalizedUsername,
+        fullName: fullName.trim(),
+        role: targetRole,
+        standId: normalizedStandId,
+        gradeOrTitle:
+          typeof gradeOrTitle === 'string' && gradeOrTitle.trim()
+            ? gradeOrTitle.trim()
+            : targetRole === 'merchant'
+            ? 'Pemilik Stand'
+            : 'Siswa / Guru',
+        passwordHash: hashPassword(password),
+        createdAt: new Date().toISOString(),
+      };
 
-    await insertUser(newUser);
+      await insertUser(newUser);
 
-    const token = signToken({
-      sub: newUser.id,
-      username: newUser.username,
-      fullName: newUser.fullName,
-      role: newUser.role,
-      standId: newUser.standId,
-      gradeOrTitle: newUser.gradeOrTitle,
-    });
-
-    res.status(201).json({
-      token,
-      user: {
-        id: newUser.id,
+      const token = signToken({
+        sub: newUser.id,
         username: newUser.username,
         fullName: newUser.fullName,
         role: newUser.role,
         standId: newUser.standId,
         gradeOrTitle: newUser.gradeOrTitle,
-      },
-    });
+      });
+
+      res.status(201).json({
+        token,
+        user: {
+          id: newUser.id,
+          username: newUser.username,
+          fullName: newUser.fullName,
+          role: newUser.role,
+          standId: newUser.standId,
+          gradeOrTitle: newUser.gradeOrTitle,
+        },
+      });
+    } catch (err) {
+      console.error('Register route error:', err);
+      res.status(500).json({ error: 'Gagal mendaftarkan akun. Silakan coba lagi.' });
+    }
   });
 
   app.post('/api/auth/login', async (req: Request, res: Response) => {
-    const { username, password, role } = req.body || {};
+    try {
+      const { username, password, role } = req.body || {};
 
-    if (typeof password !== 'string' || !password) {
-      res.status(400).json({ error: 'Password wajib diisi.' });
-      return;
-    }
+      if (typeof password !== 'string' || !password) {
+        res.status(400).json({ error: 'Password wajib diisi.' });
+        return;
+      }
 
-    if (typeof username !== 'string' || !username.trim()) {
-      res.status(400).json({ error: 'Username / NIS wajib diisi.' });
-      return;
-    }
+      if (typeof username !== 'string' || !username.trim()) {
+        res.status(400).json({ error: 'Username / NIS wajib diisi.' });
+        return;
+      }
 
-    const normalizedUsername = username.trim().toLowerCase();
-    const foundUser = await findUserByUsername(normalizedUsername);
+      const normalizedUsername = username.trim().toLowerCase();
+      const foundUser = await findUserByUsername(normalizedUsername);
 
-    if (!foundUser || !verifyPassword(password, foundUser.passwordHash)) {
-      res.status(401).json({ error: 'Username atau password salah.' });
-      return;
-    }
+      if (!foundUser || !verifyPassword(password, foundUser.passwordHash)) {
+        res.status(401).json({ error: 'Username atau password salah.' });
+        return;
+      }
 
-    if (role && (role === 'buyer' || role === 'merchant') && foundUser.role !== role) {
-      res.status(403).json({
-        error: `Akun ini terdaftar sebagai ${
-          foundUser.role === 'merchant' ? 'Pedagang Stand' : 'Pembeli (Siswa/Guru)'
-        }. Pilih tab peran yang sesuai.`,
-      });
-      return;
-    }
+      if (role && (role === 'buyer' || role === 'merchant') && foundUser.role !== role) {
+        res.status(403).json({
+          error: `Akun ini terdaftar sebagai ${
+            foundUser.role === 'merchant' ? 'Pedagang Stand' : 'Pembeli (Siswa/Guru)'
+          }. Pilih tab peran yang sesuai.`,
+        });
+        return;
+      }
 
-    const token = signToken({
-      sub: foundUser.id,
-      username: foundUser.username,
-      fullName: foundUser.fullName,
-      role: foundUser.role,
-      standId: foundUser.standId,
-      gradeOrTitle: foundUser.gradeOrTitle,
-    });
-
-    res.json({
-      token,
-      user: {
-        id: foundUser.id,
+      const token = signToken({
+        sub: foundUser.id,
         username: foundUser.username,
         fullName: foundUser.fullName,
         role: foundUser.role,
         standId: foundUser.standId,
         gradeOrTitle: foundUser.gradeOrTitle,
-      },
-    });
+      });
+
+      res.json({
+        token,
+        user: {
+          id: foundUser.id,
+          username: foundUser.username,
+          fullName: foundUser.fullName,
+          role: foundUser.role,
+          standId: foundUser.standId,
+          gradeOrTitle: foundUser.gradeOrTitle,
+        },
+      });
+    } catch (err) {
+      console.error('Login route error:', err);
+      res.status(500).json({ error: 'Terjadi kesalahan saat masuk. Silakan coba lagi.' });
+    }
   });
 
   app.get('/api/auth/me', requireAuth, async (req: AuthenticatedRequest, res: Response) => {
@@ -559,3 +599,6 @@ export function createAuthApp() {
 
   return app;
 }
+
+const app = createAuthApp();
+export default app;
